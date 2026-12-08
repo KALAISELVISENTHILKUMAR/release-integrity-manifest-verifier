@@ -1,0 +1,10 @@
+{
+  "artifacts": [
+    {
+      "path": "artifact.txt",
+      "sha256": "39bb9d3a4ecd92102de8b430f7359b1bd7e5c75bb952b5d5098507cf91ad0fe7",
+      "size_bytes": 55
+    }
+  ],
+  "schema_version": 1
+}
