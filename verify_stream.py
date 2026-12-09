@@ -62,29 +62,35 @@ def verify_request(manifest_root, artifact_root, request):
     manifest = artifact_path(manifest_root, request["manifest"])
     manifest_hash, _, body = read_regular(manifest, collect=True)
     data = parse_json(body)
-    require(isinstance(data, dict) and set(data) == {"artifacts"} and
+    require(isinstance(data, dict) and set(data) in ({"artifacts"}, {"artifacts", "schema_version"}) and
             isinstance(data["artifacts"], list) and 1 <= len(data["artifacts"]) <= MAX_ITEMS,
-            "manifest must contain only a nonempty artifacts array within the size limit")
+            "manifest requires a nonempty artifacts array within the size limit")
+    version = data.get("schema_version", 1)
+    require(type(version) is int and version == 1, "unsupported manifest schema_version; expected 1")
     expected_by_path = {}
     for entry in data["artifacts"]:
-        require(isinstance(entry, dict) and set(entry) == {"path", "sha256"}, "invalid manifest entry")
+        require(isinstance(entry, dict) and set(entry) in ({"path", "sha256"}, {"path", "sha256", "size_bytes"}), "invalid manifest entry")
         raw, expected = entry["path"], entry["sha256"]
         path = artifact_path(artifact_root, raw)
         require(path != manifest, "manifest may not verify itself")
         require(raw not in expected_by_path and isinstance(expected, str) and SHA.fullmatch(expected),
                 f"duplicate path or invalid SHA-256: {raw}")
-        expected_by_path[raw] = (path, expected)
+        expected_size = entry.get("size_bytes")
+        require("size_bytes" not in entry or (type(expected_size) is int and expected_size >= 0),
+                f"size_bytes must be a nonnegative integer: {raw}")
+        expected_by_path[raw] = (path, expected, expected_size)
 
     checks = []
-    for raw, (path, expected) in sorted(expected_by_path.items()):
+    for raw, (path, expected, expected_size) in sorted(expected_by_path.items()):
         result = {"path": raw, "expected_sha256": expected}
         if not path.is_file():
             checks.append({**result, "observed_sha256": None, "bytes": None,
                            "status": "missing-regular-file"})
             continue
         digest, size, _ = read_regular(path)
-        checks.append({**result, "observed_sha256": digest, "bytes": size,
-                       "status": "match" if expected == digest else "sha256-mismatch"})
+        status = ("size-mismatch" if expected_size is not None and size != expected_size else
+                  "match" if expected == digest else "sha256-mismatch")
+        checks.append({**result, "observed_sha256": digest, "bytes": size, "status": status})
     return {"decision": "pass" if all(c["status"] == "match" for c in checks) else "block",
             "manifest_sha256": manifest_hash, "checks": checks}
 
