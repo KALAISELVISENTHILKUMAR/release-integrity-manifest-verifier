@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Compare local artifact bytes to a trusted SHA-256 manifest. No file contents leave your browser."><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Release Integrity Verifier</title><style>:root{color-scheme:light;--ink:#132439;--muted:#4d647e;--line:#d5e2ed;--accent:#084d8c;--bg:#edf4f9}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,sans-serif;color:var(--ink);line-height:1.5}main,nav{max-width:1060px;margin:auto;padding:1rem 1.35rem}header{background:#132d47;color:#e5f3ff;border-bottom:4px solid #6bd5c2}nav{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}nav a{color:inherit}h1{font-size:clamp(1.9rem,5vw,3rem);line-height:1.08;margin:.2rem 0 .7rem;letter-spacing:-.035em}h2{margin:.2rem 0 .65rem;font-size:1.2rem}p{margin:.3rem 0 1rem}.hero{margin:1.6rem 0}.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.15em;font-size:.75rem;font-weight:750}.grid{display:grid;gap:1rem;grid-template-columns:minmax(265px,2fr) minmax(300px,3fr)}section{border:1px solid var(--line);border-radius:1rem;padding:1.15rem;background:#fff;box-shadow:0 6px 18px #132d470a;min-width:0}label{display:block;margin:.8rem 0 .25rem;font-weight:650}small,.muted{color:var(--muted)}input{max-width:100%;font:inherit}[type=file], [type=text]{width:100%;padding:.58rem;border:1px solid #aebfd0;border-radius:.55rem;background:#f8fbff}button{border:1px solid #8aaacb;background:#fff;color:var(--accent);font:inherit;font-weight:700;border-radius:.55rem;padding:.52rem .79rem;cursor:pointer}button.primary{background:var(--accent);color:white}button:disabled{opacity:.55;cursor:not-allowed}.controls{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.2rem}:focus-visible{outline:3px solid #007b70;outline-offset:3px}#outcome{border-left:4px solid #8aaacb;background:#eef5fb;padding:.7rem .8rem;border-radius:.35rem;margin:.6rem 0}#outcome[data-state=pass]{border-color:#007b60;background:#e6f8ef}#outcome[data-state=block],#outcome[data-state=invalid]{border-color:#a93241;background:#fff0f2}.metric{margin:.4rem 0;font-weight:700}.table{overflow:auto;width:100%}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:.45rem;overflow-wrap:anywhere;min-width:73px}pre{max-height:19rem;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;background:#edf4f9;border-radius:.5rem;padding:.6rem;font-size:.8rem}summary{cursor:pointer;margin-top:1rem}footer{padding:1.1rem 0;color:var(--muted);font-size:.9rem}@media(max-width:710px){.grid{grid-template-columns:1fr}main,nav{padding:.8rem}section{padding:.8rem}}</style></head><body><header><nav><strong>Release Integrity Verifier</strong><a href="https://github.com/KALAISELVISENTHILKUMAR/release-integrity-manifest-verifier">Project source ↗</a></nav></header><main><div class="hero"><div class="eyebrow">DevSecOps workshop · Online tool</div><h1>Verify release files before they ship</h1><p>Compare local artifact bytes to a trusted SHA-256 manifest. No file contents leave your browser.</p></div><div class="grid"><section aria-labelledby="inputs-title"><h2 id="inputs-title">1. Choose inputs</h2><p class="muted">Select a manifest and files. For nested artifact paths, select the release folder; its root name is omitted.</p><form id="inputs"><label for="manifest">Trusted manifest JSON</label><input id="manifest" type="file" accept=".json,application/json"><label for="artifacts">Select individual artifact files</label><input id="artifacts" type="file" multiple><label for="folder">Or select the release folder</label><input id="folder" type="file" webkitdirectory multiple><label for="pin">Independent manifest SHA-256 (optional)</label><input type="text" id="pin" autocomplete="off" spellcheck="false" maxlength="64" placeholder="64 lowercase hex characters"><div class="controls"><button class="primary" type="submit">Verify artifacts</button><button type="button" id="demo">Try synthetic example</button></div></form></section><section aria-labelledby="results-title"><h2 id="results-title">2. Review decision</h2><div id="outcome" role="status" aria-live="polite">Choose inputs or try the synthetic example.</div><p id="count" class="metric"></p><div class="table"><table aria-label="Gate results"><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div><details id="details" hidden><summary>Evidence JSON</summary><pre id="json"></pre></details><div class="controls"><button type="button" id="export" disabled>Download JSON report</button></div></section></div><footer>Limits: 1 MiB manifest, 1,000 entries, 64 MiB per selected artifact. Browsers cannot audit filesystem symlink provenance. Hashes are not signatures. AI-assisted project.</footer></main><script type="module">const MODE="release", SAMPLE=["{\n  \"artifacts\": [\n    {\n      \"path\": \"artifact.txt\",\n      \"sha256\": \"39bb9d3a4ecd92102de8b430f7359b1bd7e5c75bb952b5d5098507cf91ad0fe7\",\n      \"size_bytes\": 55\n    }\n  ],\n  \"schema_version\": 1\n}\n","Synthetic release artifact for a local integrity demo.\n"];
+function parseStrict(text) {
+  let at=0;
+  const skip=()=>{ while (/[\t\n\r ]/.test(text[at]||"")) at++; };
+  const err=()=>{ throw new Error("Malformed JSON near character "+(at+1)); };
+  function string(){const m=/^"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/.exec(text.slice(at));if(!m)err();at+=m[0].length;return JSON.parse(m[0]);}
+  function item(depth){
+    if(depth>64)throw new Error("JSON nesting limit exceeded");
+    skip();let ch=text[at];
+    if(ch==='"')return string();
+    if(ch==='{'||ch==='['){at++;skip();const object=ch==='{', close=object?'}':']', out=object?Object.create(null):[];
+      if(text[at]===close){at++;return out;}
+      for(;;){skip();if(object){const key=string();if(Object.hasOwn(out,key)) throw new Error("Duplicate JSON key: "+key); skip();if(text[at++]!==':')err();out[key]=item(depth+1);}else out.push(item(depth+1));
+      skip();if(text[at]===close){at++;return out;}if(text[at++]!==',')err();}}
+    const m=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(at));if(!m)err();at+=m[0].length;const v=JSON.parse(m[0]);if(typeof v==='number'&&!Number.isFinite(v))err();return v;
+  }
+  const val=item(0);skip();if(at!==text.length)err();return val;
+}
+const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const exact=(x,allowed,required)=>obj(x)&&Object.keys(x).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(x,k));
+const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+const pinRx=/^[0-9a-f]{64}$/;
+async function digest(data){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("");}
+const raw=async(blob,max,label)=>{assert(blob&&blob.size<=max,label+" is missing or exceeds the size limit");return new Uint8Array(await blob.arrayBuffer());};
+const decode=x=>parseStrict(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(x));
+const safePath=x=>typeof x==="string"&&!/[\\:\x00]/.test(x)&&x.split("/").every(p=>p!==""&&p!=="."&&p!=="..");
+async function verify(manifest,files,pin=""){
+  const bytes=await raw(manifest,1048576,"Manifest"), data=decode(bytes), hash=await digest(bytes);
+  if(pin)assert(pinRx.test(pin)&&hash===pin,"Manifest differs from the independently supplied SHA-256");
+  assert(exact(data,["artifacts","schema_version"],["artifacts"])&&Array.isArray(data.artifacts)&&data.artifacts.length>0&&data.artifacts.length<=1000,"Expected 1–1000 entries in an artifacts array");
+  if(Object.hasOwn(data,"schema_version"))assert(data.schema_version===1,"Unsupported schema_version; expected 1");
+  const items=new Map();
+  for(const e of data.artifacts){
+    assert(exact(e,["path","sha256","size_bytes"],["path","sha256"])&&safePath(e.path)&&typeof e.sha256==="string"&&pinRx.test(e.sha256),"Each entry needs a normalized relative path and lowercase SHA-256");
+    assert(!items.has(e.path),"Duplicate artifact path: "+e.path);
+    if(Object.hasOwn(e,"size_bytes"))assert(Number.isSafeInteger(e.size_bytes)&&e.size_bytes>=0,"Expected nonnegative integer byte count: "+e.path);
+    items.set(e.path,e);
+  }
+  const checks=[];
+  for(const path of [...items.keys()].sort()){
+    const e=items.get(path), f=files.get(path);
+    const observed=f?await digest(await raw(f,64*1048576,"Artifact "+path)):null;
+    const status=!f?"missing-regular-file":e.size_bytes!==undefined&&e.size_bytes!==f.size?"size-mismatch":e.sha256!==observed?"sha256-mismatch":"match";
+    checks.push({path,expected_sha256:e.sha256,observed_sha256:observed,bytes:f?.size??null,status});
+  }
+  return {decision:checks.every(x=>x.status==="match")?"pass":"block",manifest_sha256:hash,independent_pin_supplied:!!pin,checks};
+}
+const license=i=>typeof i==="string"&&/^[A-Za-z0-9][A-Za-z0-9.+-]*$/.test(i);
+const packageRx=/^pkg:[a-z0-9.+-]+\/[^?#\s]+$/;
+const pyTruth=x=>Array.isArray(x)?x.length>0:obj(x)?Object.keys(x).length>0:!!x;
+function manifest(o){
+  assert(obj(o)&&o.bomFormat==="CycloneDX"&&["1.5","1.6"].includes(o.specVersion)&&Array.isArray(o.components),"Expected CycloneDX 1.5 or 1.6 JSON with an explicit components array");
+  const map=new Map();
+  o.components.forEach((c,i)=>{
+    const label="Component "+(i+1)+": ";
+    assert(obj(c)&&!pyTruth(c.components)&&typeof c.purl==="string"&&packageRx.test(c.purl),label+"expected a flat component and a canonical PURL (no qualifiers or subpath)");
+    assert(typeof c.version==="string"&&c.version.trim(),label+"missing version");
+    const sep=c.purl.lastIndexOf("@"), pkg=sep<0?c.purl:c.purl.slice(0,sep);
+    if(sep>=0)assert(decodeURIComponent(c.purl.slice(sep+1))===c.version,label+"PURL version does not match component version");
+    assert(!pkg.includes("@")&&pkg.split("/").at(-1)&&!map.has(pkg),label+"malformed or duplicate package identity");
+    assert(Array.isArray(c.licenses)&&c.licenses.length>0&&c.licenses.every(l=>obj(l)&&obj(l.license)&&license(l.license.id)),label+"explicit license.id entries required (no names or expressions)");
+    map.set(pkg,{version:c.version,licenses:[...new Set(c.licenses.map(l=>l.license.id))].sort()});
+  });
+  return map;
+}
+async function diff(baseline,candidate,policy,pin=""){
+  const [b,c,p]=await Promise.all([raw(baseline,8*1048576,"Baseline"),raw(candidate,8*1048576,"Candidate"),raw(policy,131072,"Policy")]);
+  const [baseline_sha256,candidate_sha256,policy_sha256]=await Promise.all([b,c,p].map(digest));
+  if(pin)assert(pinRx.test(pin)&&baseline_sha256===pin,"Baseline differs from the independently supplied SHA-256");
+  const old=manifest(decode(b)),next=manifest(decode(c)),rules=decode(p);
+  assert(exact(rules,["denyLicenses"],["denyLicenses"])&&Array.isArray(rules.denyLicenses)&&rules.denyLicenses.every(license),"Policy must contain only a denyLicenses array of license IDs");
+  const deny=new Set(rules.denyLicenses), changes=[],violations=[];
+  for(const pkg of [...new Set([...old.keys(),...next.keys()])].sort()){
+    const before=old.get(pkg)||null,after=next.get(pkg)||null;
+    if(JSON.stringify(before)===JSON.stringify(after))continue;
+    changes.push({package:pkg,kind:!before?"added":!after?"removed":"changed",before,after});
+    for(const id of after?.licenses??[])if(deny.has(id)&&!(before?.licenses??[]).includes(id))violations.push({package:pkg,license:id});
+  }
+  return {status:violations.length?"blocked":"pass",changes,violations,evidence:{baseline_sha256,candidate_sha256,policy_sha256,independent_pin_supplied:!!pin}};
+}
+
+const $=id=>document.getElementById(id);const form=$("inputs"), status=$("outcome");let report=null, serial=0;
+const release=MODE==="release";
+function render(data){report=data;$("json").textContent=JSON.stringify(data,null,2);$("export").disabled=false;$("details").hidden=false;$("rows").replaceChildren();$("columns").replaceChildren();
+ const verdict=data.decision??data.status; const blocked=verdict!=="pass";
+ status.dataset.state=blocked?"block":"pass";status.textContent=blocked?"Blocked by gate":"Passed selected checks";
+ const entries=release?data.checks:data.changes;
+ $("count").textContent=release?entries.length+" artifact checks · "+entries.filter(x=>x.status!=="match").length+" findings":entries.length+" package changes · "+data.violations.length+" newly introduced deny-listed licenses";
+ if(!entries.length)return;
+ const headings=release?["Artifact","Result","Size"]:["Package","Change","Before → after","Policy"];
+ for(const label of headings){const el=document.createElement("th");el.scope="col";el.textContent=label;$("columns").append(el)}
+ const blockedIDs=new Map();for(const violation of data.violations??[]){const list=blockedIDs.get(violation.package)??[];list.push(violation.license);blockedIDs.set(violation.package,list)}
+ for(const x of entries.slice(0,250)){const tr=document.createElement("tr"), vals=release?[x.path,x.status,x.bytes===null?"—":x.bytes+" B"]:[x.package,x.kind,short(x.before)+" → "+short(x.after),blockedIDs.get(x.package)?.join(", ")??"—"];
+ for(const label of vals){const td=document.createElement("td");td.textContent=label;tr.append(td)}$("rows").append(tr)}
+ if(entries.length>250)$("count").textContent+=" · first 250 rows shown; exported JSON includes all.";
+}
+function short(x){return x?x.version+" ("+x.licenses.join(", ")+")":"—"}
+function clear(message){report=null;$("json").textContent="";$("columns").replaceChildren();$("rows").replaceChildren();$("count").textContent="";$("details").hidden=true;$("export").disabled=true;status.textContent=message;status.dataset.state="";}
+function one(id){return $(id).files[0]}
+function mapFiles(){const result=new Map();for(const f of [...$("artifacts").files,...$("folder").files]){const name=f.webkitRelativePath?f.webkitRelativePath.split("/").slice(1).join("/"):f.name;if(result.has(name))throw Error("Duplicate selected path: "+name);result.set(name,f);}if(result.size>1000)throw Error("Select at most 1,000 artifact files");return result;}
+async function run(demo){const current=++serial;clear("Evaluating selected files…");try{if(!globalThis.crypto?.subtle)throw Error("Use this page through HTTPS or a localhost preview for SHA-256");
+ const file=x=>new Blob([x]), pin=demo?"":$("pin").value.trim();
+ let data;
+ if(release){const [m,a]=SAMPLE;const mf=demo?file(m):one("manifest");const files=demo?new Map([["artifact.txt",file(a)]]):mapFiles();if(mf&&[...files.values()].includes(mf))throw Error("Select the manifest separately from artifact files");data=await verify(mf,files,pin);}
+ else{const [b,c,p]=SAMPLE;data=await diff(demo?file(b):one("baseline"),demo?file(c):one("candidate"),demo?file(p):one("policy"),pin);}
+ if(current===serial)render(data);
+ }catch(e){if(current===serial){status.dataset.state="invalid";status.textContent=e.message;}}
+}
+form.addEventListener("submit",e=>{e.preventDefault();void run(false)});
+form.addEventListener("change",()=>{serial++;clear("Input changed. Run the check when ready.");});
+$("demo").addEventListener("click",()=>void run(true));
+$("export").addEventListener("click",()=>{if(!report)return;const href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));const link=document.createElement("a");link.href=href;link.download="gate-report.json";link.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});</script></body></html>
