@@ -1,5 +1,7 @@
 # Release Integrity Manifest Verifier
 
+[Open the live browser tool](https://kalaiselvisenthilkumar.github.io/release-integrity-manifest-verifier/). Checks a manifest against selected local artifacts without uploading files. It operates while open and is not an always-on service.
+
 ## Why it exists
 
 A release file can change after packaging or be missing from a local release bundle. Hashes the local regular files named in an independently trusted checksum manifest and reports a missing file or mismatch. It rejects unnormalized paths, parent traversal, symlink paths, and duplicate entries.
